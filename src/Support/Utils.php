@@ -12,10 +12,10 @@ class Utils
     public static function getConfig(?string $name = null, mixed $default = null): mixed
     {
         if (is_null($name)) {
-            return config('sn-media');
+            return config('sn.media');
         }
 
-        return config('sn-media.' . $name, $default);
+        return config('sn.media.' . $name, $default);
     }
 
     /**
@@ -54,40 +54,6 @@ class Utils
         return is_array(config("filesystems.disks.{$disk}"));
     }
 
-    /**
-     * Dated file directory: {file_directory}/{type}/{Ymd}.
-     *
-     * Native FileUpload::directory() stores the path as given and never appends a date, so
-     * anything passed to it must come from here.
-     */
-    public static function getFileDirectory(?string $type = null): string
-    {
-        $directory = rtrim((string) self::getConfig('file_directory', 'sn/media'), '/');
-
-        if (filled($type)) {
-            $directory .= '/' . trim((string) $type, '/');
-        }
-
-        return static::withDate($directory);
-    }
-
-    /**
-     * Append the Ymd date layer unless it is already there.
-     *
-     * checkdate() not /\d{8}/: an 8-digit directory name would pass the bare regex.
-     * now() not date(): same-day dedupe must stay reachable from travel().
-     */
-    public static function withDate(string $directory): string
-    {
-        $directory = rtrim($directory, '/');
-
-        if (preg_match('#/(\d{8})$#', $directory, $matches) === 1
-            && checkdate((int) substr($matches[1], 4, 2), (int) substr($matches[1], 6, 2), (int) substr($matches[1], 0, 4))) {
-            return $directory;
-        }
-
-        return $directory . '/' . now()->format('Ymd');
-    }
 
     /**
      * Human-readable size (B / KB / MB / GB); also backs Media::sizeForHumans.
@@ -109,10 +75,14 @@ class Utils
         return round($bytes / 1073741824, 2) . ' GB';
     }
 
-    public static function scopeMediaQueryToTeam(Builder $query, ?string $teamId): Builder
+    public static function scopeMediaQueryToTeam(Builder $query, ?string $teamId, ?string $siteKey = null): Builder
     {
+        if ($siteKey !== null) {
+            $query->where('site', $siteKey);
+        }
+
         if ($teamId === null) {
-            return $query->scopeTenant();
+            return $query->tenant();
         }
 
         if ($teamId === 'global') {
@@ -144,6 +114,4 @@ class Utils
     {
         return (string) self::getModel('media');
     }
-
-
 }

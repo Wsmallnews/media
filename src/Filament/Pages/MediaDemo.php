@@ -18,6 +18,7 @@ use Wsmallnews\Media\Filament\Forms\FilePicker;
 use Wsmallnews\Media\Filament\Forms\MediaPicker;
 use Wsmallnews\Support\Filament\Forms\FormComponents as SupportFormComponents;
 use Wsmallnews\Support\Filament\Pages\PageConfiguration;
+use Wsmallnews\Support\Support\Utils as SupportUtils;
 
 /**
  * Demo page for every MediaPicker / FilePicker option; a new option must be added here too.
@@ -192,9 +193,9 @@ class MediaDemo extends Page implements HasForms
                             ->acceptImages()
                             ->storePath(),
                         MediaPicker::make('in_directory')
-                            ->label('落盘到 products 子目录')
+                            ->label('落盘到 media/products 子目录')
                             ->acceptImages()
-                            ->directory('products'),
+                            ->directory(SupportUtils::getFileDirectory('media/products')),
                     ]),
 
                 // FilePicker: direct upload, no library modal
@@ -275,7 +276,7 @@ class MediaDemo extends Page implements HasForms
             'stored_path / stored_paths（path-only）' => 'storePath() 后只存路径字符串，数组同样是路径数组',
             'guest_files（storageOnly）' => '值对象只有 path/name/mime/size，没有 id —— 文件没进素材库',
             'contract（私有盘）' => 'disk=local，不可直链；预览走 sn-media.file 路由',
-            'in_directory（落盘子目录）' => 'path 形如 sn/media/{Ymd}/... 由 Utils::withDate 拼装，products 只加在 file_directory 上',
+            'in_directory（落盘子目录）' => 'path 形如 sn/{site}/media/products/{Ymd}/...，站点段隔离物理文件',
             'rows（Repeater）' => '每行是独立键（uuid），互不影响',
         ];
     }

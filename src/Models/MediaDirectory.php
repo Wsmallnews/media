@@ -23,11 +23,11 @@ class MediaDirectory extends SupportModel
     protected $table = 'sn_media_directories';
 
     /**
-     * Multi-tenant scope: one tree per tenant.
+     * One nested-set tree per site (and tenant when the site mode enables tenancy).
      */
     public function getScopeAttributes(): array
     {
-        return ['team_id'];
+        return ['site', 'team_id'];
     }
 
     /**

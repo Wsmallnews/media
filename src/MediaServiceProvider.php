@@ -18,11 +18,14 @@ use Wsmallnews\Media\Support\MediaManager;
 use Wsmallnews\Media\Support\MediaResolver;
 use Wsmallnews\Media\Support\MediaValue;
 use Wsmallnews\Media\Support\Utils;
+use Wsmallnews\Support\Concerns\RegistersSnConfig;
 use Wsmallnews\Support\Features\Modules\Module;
 use Wsmallnews\Support\Features\Modules\ModuleRegistry;
 
 class MediaServiceProvider extends PackageServiceProvider
 {
+    use RegistersSnConfig;
+
     public static string $name = 'sn-media';
 
     public static string $viewNamespace = 'sn-media';
@@ -31,7 +34,6 @@ class MediaServiceProvider extends PackageServiceProvider
     {
         $package->name(static::$name)
             ->hasCommands($this->getCommands())
-            ->hasConfigFile()
             ->hasMigrations($this->getMigrations())
             ->hasRoutes($this->getRoutes())
             ->hasTranslations()
@@ -40,6 +42,7 @@ class MediaServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
+        $this->registerSnConfig();
         // Module identity (ModuleRegistry is the single source of truth).
         ModuleRegistry::register(new Module(
             id: static::$name,

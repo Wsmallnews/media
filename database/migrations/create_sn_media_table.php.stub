@@ -13,8 +13,10 @@ return new class extends Migration
             $table->engine = 'InnoDB';
             $table->id();
             $table->unsignedBigInteger('team_id')->nullable()->comment('团队ID');
+            $table->string('site', 40)->nullable()->comment('站点');
             $table->string('disk', 32)->comment('存储盘');
             $table->string('path')->comment('相对路径(唯一身份证,生成后不可变)');
+            $table->char('dedupe_key', 64)->comment('幂等键(站点+租户+路径)');
             $table->string('name')->comment('原始文件名(展示/下载用,可改)');
             $table->string('ext', 16)->comment('扩展名(小写)');
             $table->string('mime', 128)->comment('MIME类型');
@@ -26,7 +28,8 @@ return new class extends Migration
             $table->unsignedBigInteger('uploader_id')->nullable()->comment('上传者ID');
             $table->timestamps();
 
-            $table->unique('path', 'sn_media_path_unique');
+            $table->unique('dedupe_key', 'sn_media_dedupe_unique');
+            $table->index('site');
             $table->index('team_id');
             $table->index(['uploader_type', 'uploader_id'], 'sn_media_uploader_index');
         });

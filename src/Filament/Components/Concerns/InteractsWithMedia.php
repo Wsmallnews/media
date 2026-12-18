@@ -11,6 +11,7 @@ use Wsmallnews\Media\Models\Media;
 use Wsmallnews\Media\Models\MediaDirectory;
 use Wsmallnews\Media\Support\LibraryCounts;
 use Wsmallnews\Media\Support\Utils;
+use Wsmallnews\Support\Features\Site\SiteContext;
 
 /**
  * Shared library logic for MediaPage and the picker modal: directory × type × search
@@ -53,12 +54,12 @@ trait InteractsWithMedia
     // ============ Queries ============
 
     /**
-     * Tenant-scoped base query, without directory/type/search filters.
+     * Site + tenant scoped base query, without directory/type/search filters.
      * Used where the number must stay stable (chip counts).
      */
     protected function baseQuery()
     {
-        return Utils::getMediaModel()::query()->scopeTenant();
+        return Utils::getMediaModel()::query()->siteContext();
     }
 
     /**
@@ -117,7 +118,7 @@ trait InteractsWithMedia
     protected function libraryDirIds(int $directoryId): array
     {
         $directory = MediaDirectory::query()
-            ->scopeTenant()
+            ->siteContext()
             ->find($directoryId);
 
         return $directory ? $directory->selfAndDescendantIds() : [-1];
@@ -152,6 +153,15 @@ trait InteractsWithMedia
         $perPage = filter_var($perPage, FILTER_VALIDATE_INT);
 
         return in_array($perPage, self::PER_PAGE_OPTIONS, true) ? $perPage : self::PER_PAGE_OPTIONS[0];
+    }
+
+    /**
+     * Request-scoped count cache key: the same counts are only reusable inside one
+     * site and tenant, since both are part of the query scope.
+     */
+    protected function libraryCountsCacheKey(): string
+    {
+        return (app(SiteContext::class)->siteKey() ?? '') . ':' . (string) (current_tenant()?->getKey() ?? '');
     }
 
     // ============ Property hooks ============
@@ -222,7 +232,7 @@ trait InteractsWithMedia
         // Several pickers in one request compute the same counts: cache per request
         // (Support/LibraryCounts) instead of running count(*) + 8 sum(case ...) each.
         $cache = app(LibraryCounts::class);
-        $cacheKey = (string) (current_tenant()?->getKey() ?? '');
+        $cacheKey = $this->libraryCountsCacheKey();
 
         if (isset($cache->typeCounts[$cacheKey])) {
             return $cache->typeCounts[$cacheKey];
@@ -260,7 +270,7 @@ trait InteractsWithMedia
     public function uncategorizedCount(): int
     {
         $cache = app(LibraryCounts::class);
-        $cacheKey = (string) (current_tenant()?->getKey() ?? '');
+        $cacheKey = $this->libraryCountsCacheKey();
 
         return $cache->uncategorized[$cacheKey] ??= $this->baseQuery()->uncategorized()->count();
     }
@@ -323,11 +333,12 @@ trait InteractsWithMedia
     }
 
     /**
-     * On-disk directory (hook): {fileDirectory}/{Ymd}/{hash}.{ext} — unrelated to the
-     * logical directory (directory_id); moving a file between directories keeps its path.
+     * On-disk directory (hook), unrelated to the logical directory (directory_id):
+     * moving a file between directories keeps its path. The value is used at the disk
+     * root as-is; `SupportUtils::getFileDirectory()` returns a `sn/{site}/...` path.
      *
-     * null falls back to config('sn-media.file_directory'); the date layer is applied by
-     * Utils::withDate() idempotently. A method rather than a property because MediaPage
+     * null falls back to `SupportUtils::getFileDirectory('media')`, i.e.
+     * `sn/{site}/media/{Ymd}`. A method rather than a property because MediaPage
      * has no notion of a field-level directory.
      */
     protected function resolveFileDirectory(): ?string
@@ -370,7 +381,7 @@ trait InteractsWithMedia
         }
 
         $dir = MediaDirectory::query()
-            ->scopeTenant()
+            ->siteContext()
             ->find($this->libraryDir);
 
         if (! $dir) {

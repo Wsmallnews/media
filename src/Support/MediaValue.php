@@ -82,6 +82,7 @@ class MediaValue
                 [
                     'path' => $path,
                     'team_id' => $media->team_id ?? 'global',
+                    'site' => $media->site,
                 ],
             );
         }
@@ -123,6 +124,7 @@ class MediaValue
                 [
                     'media' => $media,
                     'team_id' => $media->team_id ?? 'global',
+                    'site' => $media->site,
                 ],
             );
         }

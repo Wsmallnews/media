@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Wsmallnews\Media\Enums\MediaType;
 use Wsmallnews\Media\Support\MediaValue;
 use Wsmallnews\Media\Support\Utils;
+use Wsmallnews\Support\Features\Site\SiteContext;
 use Wsmallnews\Support\Models\SupportModel;
 use Wsmallnews\Support\Support\Utils as SupportUtils;
 
@@ -18,20 +19,29 @@ class Media extends SupportModel
 
     protected $casts = [];
 
-    /**
-     * Find a record by relative path (unique index).
-     */
-    public static function findByPath(string $path, ?int $teamId = null): ?self
+    /** Every creation path gets a key, so the unique index also covers the nullable tenant. */
+    protected static function booted(): void
     {
-        $query = static::query();
+        static::saving(function (self $media): void {
+            if (blank($media->dedupe_key)) {
+                $site = $media->site ?: app(SiteContext::class)->siteKey();
+                $media->dedupe_key = static::dedupeKeyFor($site, $media->team_id, (string) $media->path);
+            }
+        });
+    }
 
-        if ($teamId === null) {
-            $query->scopeTenant();
-        } else {
-            $query->where('team_id', $teamId);
-        }
+    public static function dedupeKeyFor(?string $site, int | string | null $teamId, string $path): string
+    {
+        return hash('sha256', ($site ?? '') . '|' . ($teamId ?? 0) . '|' . $path);
+    }
 
-        return $query->where('path', $path)->first();
+    /**
+     * Find a record by relative path within the current site and tenant
+     * (dedupe_key covers site + team_id + path).
+     */
+    public static function findByPath(string $path): ?self
+    {
+        return static::query()->siteContext()->where('path', $path)->first();
     }
 
     /**

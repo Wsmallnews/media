@@ -18,8 +18,10 @@ class MediaDownloadController extends Controller
     {
         $query = Utils::getMediaModel()::query();
         $teamId = request()->query('team_id');
+        $siteKey = request()->query('site');
         abort_unless($teamId === null || is_string($teamId), 404);
-        Utils::scopeMediaQueryToTeam($query, $teamId);
+        abort_unless($siteKey === null || is_string($siteKey), 404);
+        Utils::scopeMediaQueryToTeam($query, $teamId, $siteKey);
 
         $media = $query->findOrFail($media);
         $disk = Storage::disk($media->disk);

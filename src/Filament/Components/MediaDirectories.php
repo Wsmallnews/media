@@ -10,6 +10,7 @@ use Illuminate\Support\HtmlString;
 use Wsmallnews\FilamentNestedset\Filament\Components\SidebarNestedset;
 use Wsmallnews\Media\Models\MediaDirectory;
 use Wsmallnews\Media\Support\Utils;
+use Wsmallnews\Support\Features\Site\SiteContext;
 
 class MediaDirectories extends SidebarNestedset
 {
@@ -23,6 +24,17 @@ class MediaDirectories extends SidebarNestedset
      * @var array<int, int>
      */
     protected array $nodeCounts = [];
+
+    /**
+     * The nested-set tree is one per site. The package already contributes team_id
+     * from the current tenant; site is added through the standard nestedScoped hook.
+     */
+    protected function nestedScoped(): array
+    {
+        return [
+            'site' => app(SiteContext::class)->requireSite('read')->key,
+        ];
+    }
 
     public function getNestedset(): Collection
     {
@@ -66,7 +78,7 @@ class MediaDirectories extends SidebarNestedset
     protected function preloadNodeCounts(Collection $tree): void
     {
         $directCounts = Utils::getMediaModel()::query()
-            ->scopeTenant()
+            ->siteContext()
             ->whereNotNull('directory_id')
             ->toBase()
             ->selectRaw('directory_id, count(*) as c')

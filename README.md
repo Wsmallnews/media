@@ -5,12 +5,12 @@ Media library for Filament: a library page, a picker modal and two form fields (
 ## Core concepts
 
 - **Upload once, record always** — every upload goes through `MediaManager` (write file → read dimensions → insert `sn_media` → return a value object). No orphan files.
-- **`path` is the identity** — the relative path is generated once (`{file_directory}/{Ymd}/{md5}.{ext}`) and never changes. Renaming only touches the display `name`; moving between directories only touches `directory_id`.
+- **`path` is the identity** — the relative path is generated once (`sn/{site}/media/{type}/{Ymd}/{md5}.{ext}`) and never changes. Renaming only touches the display `name`; moving between directories only touches `directory_id`.
 - **Deleting a record never deletes the file** — there is no reference counting and no prune job. Clean up files yourself if a record is gone.
 - **Value object contract** — business columns store `{path, name, mime, size, width, height}` (an array of them for multi-value fields; array order is the order). Rendering needs no query. Plain path strings are still supported through the `media()` presenter.
 - **URL transforms** — `media_url($value, 400)` appends a resize parameter for the current disk's provider (Aliyun OSS, Tencent COS, Qiniu, Huawei OBS, Amazon S3); local disks serve the original file. No pre-generation, no queue.
 - **Any file type** — image / video / audio / PDF / Office / archive / unknown. Width and height are only computed for images.
-- **Tenancy** — isolated by `team_id`; business dimensions (shop, store) are expressed as directory prefixes in the path.
+- **Site and tenancy** — one library per site: `sn_media` and `sn_media_directories` are scoped by `site`, and `team_id` adds tenant isolation inside that site. The unique key is `dedupe_key` over `(site, team_id, path)`, so the same path can repeat in different tenants but not within one tenant. Uploads require a SiteContext; there is no `site = null` bucket.
 
 ## Installation
 
@@ -24,12 +24,13 @@ php artisan media:install
 ```php
 use Wsmallnews\Media\Filament\Forms\FilePicker;
 use Wsmallnews\Media\Filament\Forms\MediaPicker;
+use Wsmallnews\Support\Support\Utils as SupportUtils;
 
 // Pick from the library (single value)
-MediaPicker::make('image')->directory('sn/shop/product')
+MediaPicker::make('image')->directory(SupportUtils::getFileDirectory('shop/product'))
 
 // Multiple values, drag to reorder
-MediaPicker::make('gallery')->multiple()->directory('sn/shop/product')
+MediaPicker::make('gallery')->multiple()->directory(SupportUtils::getFileDirectory('shop/product'))
 
 // 3:1 trigger shape
 MediaPicker::make('banner')->ratio(3)->acceptImages()
@@ -38,8 +39,10 @@ MediaPicker::make('banner')->ratio(3)->acceptImages()
 MediaPicker::make('certificate')->acceptedMimes(['application/pdf'])
 
 // Upload directly, without touching the library
-FilePicker::make('proof')->directory('sn/shop/contracts')->acceptedMimes(['application/pdf']);
+FilePicker::make('proof')->directory(SupportUtils::getFileDirectory('shop/contracts'))->acceptedMimes(['application/pdf']);
 ```
+
+`directory()` is a physical path at the disk root. A path returned by `SupportUtils::getFileDirectory()` already contains `sn/{site}/...`; any other valid relative path is used verbatim (for example `aaa/bbb`), without a site prefix. The helper above produces `sn/{site}/shop/{type}/{Ymd}`.
 
 Shared options: `multiple()`, `ratio()`, `acceptedMimes()`, `directory()`, `maxCount()`, `itemsLayout('grid'|'list')`, `triggerSize()`, `triggerIcon()`, `triggerLabel()`, `previewInfo()`, `imagePreview()`, `storePath()`.
 
@@ -61,27 +64,28 @@ Shared options: `multiple()`, `ratio()`, `acceptedMimes()`, `directory()`, `maxC
 ## Storage layout
 
 ```
-{file_directory}/{Ymd}/{md5(content)}.{ext}
+sn/{site}/media/{type}/{Ymd}/{md5(content)}.{ext}
 ```
 
-Uploading identical content on the same day reuses the existing record (same path, unique index); the same content on another day becomes a new file. Moving a file between directories does **not** move it on disk.
+`type` is omitted when the media field has no subdirectory, so the base layout is `sn/{site}/media/{Ymd}`. A caller-supplied directory is used as-is at the disk root; its string is validated but it is not forced under `sn/{site}`. Custom directories are not given an appended date.
+
+Uploading identical content on the same day in the same site and tenant reuses the existing record (same `site + team_id + path`, enforced by `dedupe_key`); another tenant, site or day becomes a new record. Moving a file between directories does **not** move it on disk.
 
 ## Library page and demo
 
-`MediaPlugin` registers the library page in the panel (navigation group etc. under `panel_register` in `config/sn-media.php`).
+`MediaPlugin` registers the library page in the panel; its navigation options come from the plugin declaration, not module config.
 
-The package also ships an official demo page (`MediaDemo`, slug `media-demo`) that puts every `MediaPicker` / `FilePicker` capability on one screen. It writes to no business table and is **not registered by default**: uncomment `MediaDemo::class` in `panel_register.pages` together with the matching `use` statement.
+The package also ships an official demo page (`MediaDemo`, slug `media-demo`) that puts every `MediaPicker` / `FilePicker` capability on one screen. It writes to no business table and is **not registered by default**: add `MediaDemo::class` to the panel's `pages()` together with the matching `use` statement when you want to try it locally.
 
 ## Configuration
 
-`config/sn-media.php`:
+`config/sn/media.php`:
 
 | Key | Description |
 | --- | --- |
 | `disk` | Active disk for all uploads (default `public`) |
 | `allowed_disks` | Extra selectable disks for the field-level `disk()` option |
 | `visibility` | Upload visibility (`public` / `private`) |
-| `file_directory` | Root of the on-disk path; the date segment is appended automatically |
 | `max_size` | Max upload size in KB; `null` = unlimited (still bounded by PHP / Livewire) |
 | `mimes` | Lowercase extension whitelist; `null` = unlimited. Executable extensions are always rejected, SVG/HTML stay closed by default |
 | `transforms.providers` | Resize templates per object storage; `null` = serve the original |

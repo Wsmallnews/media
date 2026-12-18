@@ -93,7 +93,7 @@ trait UploadsMedia
         $candidates = array_filter([
             $this->iniSizeToKb(ini_get('upload_max_filesize')),
             $this->iniSizeToKb(ini_get('post_max_size')),
-            (int) config('sn-media.max_size', 0),
+            (int) config('sn.media.max_size', 0),
             $this->livewireMaxUploadKb(),
         ]);
 

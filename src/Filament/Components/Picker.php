@@ -2,8 +2,8 @@
 
 namespace Wsmallnews\Media\Filament\Components;
 
-use Illuminate\Contracts\View\View;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -94,9 +94,7 @@ class Picker extends Component
      * Re-render after tree CRUD so breadcrumbs and the list follow.
      */
     #[On('sn-filament-nestedset-updated')]
-    public function refreshFromTree(): void
-    {
-    }
+    public function refreshFromTree(): void {}
 
     /**
      * Value object and preview URL per selected id, sent once so later toggles stay local.
@@ -113,7 +111,7 @@ class Picker extends Component
         $modelClass = Utils::getMediaModel();
 
         $medias = $modelClass::query()
-            ->scopeTenant()
+            ->siteContext()
             ->whereIn('id', $this->selection)
             ->get()
             ->keyBy('id');

@@ -104,7 +104,7 @@ final class MediaPage extends Page implements HasActions
             ->icon(Heroicon::OutlinedClipboardDocument)
             ->action(function (array $arguments): void {
                 $media = Utils::getMediaModel()::query()
-                    ->scopeTenant()
+                    ->siteContext()
                     ->find($arguments['id'] ?? 0);
                 if ($media) {
                     $this->js('navigator.clipboard?.writeText(' . Js::from($media->path) . ')');
@@ -125,7 +125,7 @@ final class MediaPage extends Page implements HasActions
                     ->searchable()
                     ->enableBranchNode()
                     ->withCount()
-                    ->query(fn () => MediaDirectory::query()->scopeTenant(), titleAttribute: 'name', parentAttribute: 'parent_id'),
+                    ->query(fn () => MediaDirectory::query()->siteContext(), titleAttribute: 'name', parentAttribute: 'parent_id'),
             ])
             ->action(function (array $arguments, array $data): void {
                 $ids = $arguments['ids'] ?? [$arguments['id'] ?? null];
@@ -199,9 +199,7 @@ final class MediaPage extends Page implements HasActions
      * Re-render after tree CRUD so breadcrumbs, counts and the list follow.
      */
     #[On('sn-filament-nestedset-updated')]
-    public function refreshLibrary(): void
-    {
-    }
+    public function refreshLibrary(): void {}
 
     // File operations
 
@@ -218,11 +216,11 @@ final class MediaPage extends Page implements HasActions
         }
 
         if ($targetDirId !== null) {
-            MediaDirectory::query()->scopeTenant()->findOrFail($targetDirId);
+            MediaDirectory::query()->siteContext()->findOrFail($targetDirId);
         }
 
         Utils::getMediaModel()::query()
-            ->scopeTenant()
+            ->siteContext()
             ->whereIn('id', $ids)
             ->update(['directory_id' => $targetDirId]);
         unset($this->medias);
@@ -248,7 +246,7 @@ final class MediaPage extends Page implements HasActions
         }
 
         $count = Utils::getMediaModel()::query()
-            ->scopeTenant()
+            ->siteContext()
             ->whereIn('id', $ids)
             ->delete();
 
@@ -272,7 +270,7 @@ final class MediaPage extends Page implements HasActions
     public function openPreview(int $id): void
     {
         $media = Utils::getMediaModel()::query()
-            ->scopeTenant()
+            ->siteContext()
             ->find($id);
         if (! $media) {
             return;
@@ -292,7 +290,7 @@ final class MediaPage extends Page implements HasActions
         ]);
 
         $media = $this->previewId
-            ? Utils::getMediaModel()::query()->scopeTenant()->find($this->previewId)
+            ? Utils::getMediaModel()::query()->siteContext()->find($this->previewId)
             : null;
         if (! $media) {
             return;
@@ -317,7 +315,7 @@ final class MediaPage extends Page implements HasActions
     public function previewMedia(): ?Media
     {
         return $this->previewId
-            ? Utils::getMediaModel()::query()->scopeTenant()->with('directory')->find($this->previewId)
+            ? Utils::getMediaModel()::query()->siteContext()->with('directory')->find($this->previewId)
             : null;
     }
 

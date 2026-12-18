@@ -25,15 +25,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default file directory
-    |--------------------------------------------------------------------------
-    | Root of the on-disk path, without trailing slash. A date segment is
-    | appended automatically: {file_directory}/{Ymd}/{hash}.{ext}.
-    */
-    'file_directory' => 'sn/media',
-
-    /*
-    |--------------------------------------------------------------------------
     | Upload limits
     |--------------------------------------------------------------------------
     | max_size: KB, null = unlimited (still bounded by PHP / Livewire).
@@ -92,17 +83,5 @@ return [
     'models' => [
         'media' => Media::class,
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Panel registration
-    |--------------------------------------------------------------------------
-    | pages: registered by MediaPlugin::register().
-    */
-    /**
-     * 本包组件不消费 scope：引入无需声明 scopeable。
-     *
-     * 资源清单（默认解开即注册；内存注入 pages([...]) 对同类覆盖）。
-     */
 
 ];

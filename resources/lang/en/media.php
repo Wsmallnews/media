@@ -158,4 +158,3 @@ return [
         'unnamed_group' => 'Unnamed group',
     ],
 ];
-

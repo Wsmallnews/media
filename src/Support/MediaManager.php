@@ -4,26 +4,28 @@ namespace Wsmallnews\Media\Support;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Auth;
 use Wsmallnews\Media\Exceptions\MediaException;
 use Wsmallnews\Media\Models\Media;
 use Wsmallnews\Media\Models\MediaDirectory;
+use Wsmallnews\Support\Features\Site\SiteContext;
+use Wsmallnews\Support\Support\Utils as SupportUtils;
 
 class MediaManager
 {
     /**
      * Upload and register: hash content, dedupe same day, write, read dimensions, create the row.
      *
-     * Path is content-addressed ({file_directory}/{Ymd}/{md5}.{ext}) and never changes: same
-     * content on the same day reuses the record, another day creates a new file.
+     * Path is content-addressed and never changes: the default directory is
+     * sn/{site}/media/{Ymd}, while a caller-supplied directory is used as-is at the disk root.
      *
      * @param  MediaDirectory|int|null  $directory  Logical directory (model/id/null = uncategorized)
      * @param  string|null  $disk  Target disk (null = active disk; pass a private disk name for private files)
-     * @param  string|null  $fileDirectory  Target directory (may carry a date; null = config + date)
+     * @param  string|null  $fileDirectory  Target directory at the disk root (null = standard media directory)
      */
-    public function upload(UploadedFile $file, MediaDirectory | int | null $directory = null, ?Model $uploader = null, ?int $teamId = null, ?string $disk = null, ?string $fileDirectory = null, ?array $acceptedMimes = null): Media
+    public function upload(UploadedFile $file, MediaDirectory | int | null $directory = null, ?Model $uploader = null, ?string $disk = null, ?string $fileDirectory = null, ?array $acceptedMimes = null): Media
     {
         if (! $file->isValid()) {
             throw new MediaException('The uploaded file is invalid.');
@@ -34,14 +36,15 @@ class MediaManager
         $modelClass = Utils::getMediaModel();
         $disk = $disk ?: Utils::getDisk();
         $this->validateDisk($disk);
-        $teamId = $this->resolveTeamId($teamId);
+        $siteKey = $this->resolveSiteKey();
+        $tenantId = $this->resolveTenantId();
         $ext = $this->extension($file);
         $hash = $this->contentHash($file);
-        $path = $this->resolvePath($modelClass, $hash, $ext, $disk, $teamId, $this->resolveFileDirectory($fileDirectory));
-        $directoryId = $this->resolveDirectoryId($directory, $teamId);
+        $path = $this->resolvePath($modelClass, $hash, $ext, $disk, $this->resolveFileDirectory($fileDirectory));
+        $directoryId = $this->resolveDirectoryId($directory);
 
-        // Same content, same day: reuse the record and skip the disk write.
-        $existing = $modelClass::findByPath($path, $teamId);
+        // Same content, same day, same site and tenant: reuse the record and skip the disk write.
+        $existing = $modelClass::findByPath($path);
         if ($existing && $existing->disk === $disk && Storage::disk($disk)->exists($existing->path)) {
             return $existing;
         }
@@ -68,7 +71,8 @@ class MediaManager
 
         try {
             return $modelClass::create([
-                'team_id' => $teamId,
+                'team_id' => $tenantId,
+                'site' => $siteKey,
                 'disk' => $disk,
                 'path' => $path,
                 'directory_id' => $directoryId,
@@ -82,15 +86,12 @@ class MediaManager
                 'uploader_id' => $uploader?->getKey(),
             ]);
         } catch (\Throwable $e) {
-            // Concurrent upload hit the unique path index: reuse the winner's record and keep its
-            // file. A row may land right after the lookup, so delete ours only if it is unreferenced.
-            $existing = $modelClass::findByPath($path, $teamId);
+            // Concurrent upload hit the unique site + tenant + path index: reuse the winner's
+            // record. Never delete the file here: the same path may be shared by another tenant,
+            // a store()-only file, or a row not visible in this transaction yet.
+            $existing = $modelClass::findByPath($path);
             if ($existing && $existing->disk === $disk) {
                 return $existing;
-            }
-
-            if (! $modelClass::query()->where('path', $path)->exists()) {
-                Storage::disk($disk)->delete($path);
             }
 
             throw $e;
@@ -102,9 +103,9 @@ class MediaManager
      *
      * @return array{path: string, name: string, mime: string, size: int, width: int|null, height: int|null}
      */
-    public function uploadValue(UploadedFile $file, MediaDirectory | int | null $directory = null, ?Model $uploader = null, ?int $teamId = null, ?string $disk = null, ?string $fileDirectory = null, ?array $acceptedMimes = null): array
+    public function uploadValue(UploadedFile $file, MediaDirectory | int | null $directory = null, ?Model $uploader = null, ?string $disk = null, ?string $fileDirectory = null, ?array $acceptedMimes = null): array
     {
-        return $this->upload($file, $directory, $uploader, $teamId, $disk, $fileDirectory, $acceptedMimes)->toValue();
+        return $this->upload($file, $directory, $uploader, $disk, $fileDirectory, $acceptedMimes)->toValue();
     }
 
     /**
@@ -125,9 +126,10 @@ class MediaManager
 
         $disk = $disk ?: Utils::getDisk();
         $this->validateDisk($disk);
+        $this->resolveSiteKey();
 
         $ext = $this->extension($file);
-        $path = $this->resolvePath(Utils::getMediaModel(), $this->contentHash($file), $ext, $disk, null, $this->resolveFileDirectory($fileDirectory));
+        $path = $this->resolvePath(Utils::getMediaModel(), $this->contentHash($file), $ext, $disk, $this->resolveFileDirectory($fileDirectory));
 
         // Content addressing is idempotent: an existing path needs no second write.
         if (! Storage::disk($disk)->exists($path)) {
@@ -341,17 +343,24 @@ class MediaManager
     }
 
     /**
-     * Panel tenant, null outside a panel context (console, queue).
+     * Tenant from SiteContext; null means the platform scope.
      */
-    protected function resolveTeamId(?int $requestedTeamId = null): ?int
+    protected function resolveTenantId(): ?int
     {
-        $tenant = rescue(fn () => current_tenant(), null, false);
+        $tenantId = app(SiteContext::class)->tenantId();
 
-        if ($requestedTeamId !== null && $tenant && (int) $tenant->getKey() !== $requestedTeamId) {
-            throw new MediaException('The selected tenant is not available.');
+        return $tenantId === null ? null : (int) $tenantId;
+    }
+
+    protected function resolveSiteKey(): string
+    {
+        $siteKey = app(SiteContext::class)->siteKey();
+
+        if (blank($siteKey)) {
+            throw new MediaException('A site context is required for media operations.');
         }
 
-        return $tenant?->getKey() ?? $requestedTeamId;
+        return $siteKey;
     }
 
     protected function resolveUploader(): ?Model
@@ -366,22 +375,17 @@ class MediaManager
         }
     }
 
-    protected function resolveDirectoryId(MediaDirectory | int | null $directory, ?int $teamId): ?int
+    protected function resolveDirectoryId(MediaDirectory | int | null $directory): ?int
     {
         if ($directory === null || $directory === 0) {
             return null;
         }
 
         $directoryId = $directory instanceof MediaDirectory ? (int) $directory->getKey() : $directory;
-        $query = MediaDirectory::query()->whereKey($directoryId);
-
-        if ($teamId === null) {
-            $query->scopeTenant();
-        } else {
-            $query->where('team_id', $teamId);
-        }
-
-        $ownedDirectory = $query->first();
+        $ownedDirectory = MediaDirectory::query()
+            ->siteContext()
+            ->whereKey($directoryId)
+            ->first();
 
         if (! $ownedDirectory) {
             throw new MediaException('The selected directory is not available.');
@@ -391,43 +395,37 @@ class MediaManager
     }
 
     /**
-     * Content-addressed path: {dated directory}/{content md5}.{ext}.
-     *
-     * The date layer is added by resolveFileDirectory(); a suffix is appended only when the
-     * path is already owned by another team or disk.
+     * Content-addressed path: {directory}/{content md5}.{ext}. Paths are unique per
+     * site + tenant, so identical content in different tenants may share the same
+     * relative path. A disk suffix is appended only when the current tenant already
+     * owns that path on another disk.
      */
-    protected function resolvePath(string $modelClass, string $hash, string $ext, string $disk, ?int $teamId, string $directory): string
+    protected function resolvePath(string $modelClass, string $hash, string $ext, string $disk, string $directory): string
     {
         $path = $directory . '/' . $hash . '.' . $ext;
-        $existing = $modelClass::query()->where('path', $path)->first();
+        $existing = $modelClass::query()
+            ->siteContext()
+            ->where('path', $path)
+            ->first();
 
-        if (! $existing || ((int) $existing->team_id === (int) $teamId && $existing->disk === $disk)) {
+        if (! $existing || $existing->disk === $disk) {
             return $path;
         }
 
-        $scope = $teamId === null ? 'global' : 'team-' . $teamId;
-
-        return $directory . '/' . $hash . '-' . $scope . '-' . substr(sha1($disk), 0, 8) . '.' . $ext;
+        return $directory . '/' . $hash . '-' . substr(sha1($disk), 0, 8) . '.' . $ext;
     }
 
     /**
-     * Normalise the target directory and append the date (Utils::withDate is idempotent, so a
-     * dated directory is returned as is). Rejects empty, '.' and '..' segments to block traversal.
+     * A caller-supplied directory is used verbatim at the disk root; only its syntax
+     * is validated. Without one, fall back to the standard media directory
+     * `sn/{site}/media/{Ymd}`. The helper output already carries the site segment.
      */
     protected function resolveFileDirectory(?string $directory): string
     {
-        $directory = trim($directory ?: (string) Utils::getConfig('file_directory', 'sn/media'), '/');
-
-        if ($directory === '' || preg_match('/^[A-Za-z0-9._\/-]+$/', $directory) !== 1) {
-            throw new MediaException('The upload directory is invalid.');
+        if (blank($directory)) {
+            return SupportUtils::getFileDirectory('media');
         }
 
-        foreach (explode('/', $directory) as $segment) {
-            if ($segment === '' || $segment === '.' || $segment === '..') {
-                throw new MediaException('The upload directory is invalid.');
-            }
-        }
-
-        return Utils::withDate($directory);
+        return SupportUtils::normalizePath($directory);
     }
 }
