@@ -11,6 +11,8 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 use Wsmallnews\Media\Filament\Components\Concerns\InteractsWithMedia;
 use Wsmallnews\Media\Support\Utils;
+use Wsmallnews\Support\Filament\Concerns\ChecksPanelPermission;
+use Wsmallnews\Support\Filament\Concerns\HasPartition;
 
 /**
  * Media picker modal, mirroring the media page: search, upload, directory tree, type chips.
@@ -18,8 +20,15 @@ use Wsmallnews\Media\Support\Utils;
  */
 class Picker extends Component
 {
+    use ChecksPanelPermission;
+    use HasPartition;
     use InteractsWithMedia;
     use WithFileUploads;
+
+    public static function getPermissionGroup(): string
+    {
+        return 'media';
+    }
 
     #[Locked]
     public bool $multiple = false;
@@ -78,6 +87,15 @@ class Picker extends Component
             ->filter()
             ->values()
             ->all();
+    }
+
+    /**
+     * Picker browsing/selection needs no media view permission; uploading is
+     * an explicit media `upload` action in the media permission group.
+     */
+    protected function canUploadMedia(): bool
+    {
+        return $this->canPanelPermission('upload', static::class);
     }
 
     /**

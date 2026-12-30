@@ -21,6 +21,8 @@ use Wsmallnews\Media\Support\Utils;
 use Wsmallnews\Support\Concerns\RegistersSnConfig;
 use Wsmallnews\Support\Features\Modules\Module;
 use Wsmallnews\Support\Features\Modules\ModuleRegistry;
+use Wsmallnews\Support\Features\Permission\PermissionGroup;
+use Wsmallnews\Support\Features\Permission\PermissionRegistry;
 
 class MediaServiceProvider extends PackageServiceProvider
 {
@@ -101,6 +103,15 @@ class MediaServiceProvider extends PackageServiceProvider
         Relation::enforceMorphMap([
             'sn_media' => Utils::getMediaModel(),
         ]);
+
+        $registry = $this->app->make(PermissionRegistry::class);
+
+        $registry->register(PermissionGroup::crud(
+            module: static::$name,
+            key: 'media',
+            label: fn (): string => __('sn-media::media.page.navigation_label'),
+            abilities: ['viewAny', 'view', 'upload', 'update', 'delete'],
+        ));
 
         // Asset Registration
         FilamentAsset::register(

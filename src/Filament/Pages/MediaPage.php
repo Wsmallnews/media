@@ -24,12 +24,16 @@ use Wsmallnews\Media\Models\Media;
 use Wsmallnews\Media\Models\MediaDirectory;
 use Wsmallnews\Media\Support\MediaValue;
 use Wsmallnews\Media\Support\Utils;
+use Wsmallnews\Support\Filament\Concerns\AuthorizesPanelPage;
 use Wsmallnews\Support\Filament\Concerns\CanBeConfigured;
+use Wsmallnews\Support\Filament\Concerns\HasPartition;
 use Wsmallnews\Support\Filament\Pages\PageConfiguration;
 
 final class MediaPage extends Page implements HasActions
 {
+    use AuthorizesPanelPage;
     use CanBeConfigured;
+    use HasPartition;
     use InteractsWithActions;
     use InteractsWithMedia;
     use WithFileUploads;
@@ -81,6 +85,7 @@ final class MediaPage extends Page implements HasActions
             Action::make('upload')
                 ->label(__('sn-media::media.toolbar.upload'))
                 ->icon(Heroicon::OutlinedArrowUpTray)
+                ->authorize(fn (): bool => $this->canPanelPermission('upload'))
                 ->alpineClickHandler("\$dispatch('sn-media-open-upload')"),
         ];
     }
@@ -92,6 +97,7 @@ final class MediaPage extends Page implements HasActions
         return Action::make('snMediaPreview')
             ->label(__('sn-media::media.list.preview'))
             ->icon(Heroicon::OutlinedEye)
+            ->authorize(fn (): bool => $this->canPanelPermission('view'))
             ->action(function (array $arguments): void {
                 $this->openPreview((int) ($arguments['id'] ?? 0));
             });
@@ -102,6 +108,7 @@ final class MediaPage extends Page implements HasActions
         return Action::make('snMediaCopyPath')
             ->label(__('sn-media::media.list.copy_path'))
             ->icon(Heroicon::OutlinedClipboardDocument)
+            ->authorize(fn (): bool => $this->canPanelPermission('view'))
             ->action(function (array $arguments): void {
                 $media = Utils::getMediaModel()::query()
                     ->siteContext()
@@ -118,6 +125,7 @@ final class MediaPage extends Page implements HasActions
         return Action::make('snMediaMove')
             ->label(__('sn-media::media.list.move'))
             ->icon(Heroicon::OutlinedFolderArrowDown)
+            ->authorize(fn (): bool => $this->canPanelPermission('update'))
             ->modalWidth(Width::Large)
             ->schema([
                 KalnoyNestedsetSelectTree::make('directory_id')
@@ -142,6 +150,7 @@ final class MediaPage extends Page implements HasActions
             ->label(__('sn-media::media.list.delete'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
+            ->authorize(fn (): bool => $this->canPanelPermission('delete'))
             ->requiresConfirmation()
             ->modalDescription(__('sn-media::media.notifications.delete_hint'))
             ->action(function (array $arguments): void {
@@ -159,6 +168,7 @@ final class MediaPage extends Page implements HasActions
             ($this->snMediaPreviewAction)(['id' => $media->id]),
             ($this->snMediaCopyPathAction)(['id' => $media->id]),
             Action::make('snMediaDownload')
+                ->authorize(fn (): bool => $this->canPanelPermission('view'))
                 ->label(__('sn-media::media.list.download'))
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 // With SPA mode a plain href is intercepted by wire:navigate as a fetch and the
@@ -210,6 +220,8 @@ final class MediaPage extends Page implements HasActions
      */
     public function move(array $ids, ?int $targetDirId = null): void
     {
+        $this->authorizePanelPermission('update');
+
         $ids = array_values(array_filter(array_map('intval', $ids)));
         if ($ids === []) {
             return;
@@ -240,6 +252,8 @@ final class MediaPage extends Page implements HasActions
      */
     public function delete(array $ids): void
     {
+        $this->authorizePanelPermission('delete');
+
         $ids = array_values(array_filter(array_map('intval', $ids)));
         if ($ids === []) {
             return;
@@ -269,6 +283,8 @@ final class MediaPage extends Page implements HasActions
 
     public function openPreview(int $id): void
     {
+        $this->authorizePanelPermission('view');
+
         $media = Utils::getMediaModel()::query()
             ->siteContext()
             ->find($id);
@@ -284,6 +300,8 @@ final class MediaPage extends Page implements HasActions
 
     public function saveMeta(): void
     {
+        $this->authorizePanelPermission('update');
+
         $this->validate([
             'metaName' => ['nullable', 'string', 'max:255'],
             'metaAlt' => ['nullable', 'string', 'max:255'],
@@ -309,6 +327,11 @@ final class MediaPage extends Page implements HasActions
     {
         $this->previewId = null;
         $this->dispatch('close-modal', id: 'sn-media-preview');
+    }
+
+    protected function canUploadMedia(): bool
+    {
+        return $this->canPanelPermission('upload');
     }
 
     #[Computed]

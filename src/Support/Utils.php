@@ -54,7 +54,6 @@ class Utils
         return is_array(config("filesystems.disks.{$disk}"));
     }
 
-
     /**
      * Human-readable size (B / KB / MB / GB); also backs Media::sizeForHumans.
      */

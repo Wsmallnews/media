@@ -2,6 +2,10 @@
 
 namespace Wsmallnews\Media\Filament\Components;
 
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Support\Enums\Width;
 use Illuminate\Database\Eloquent\Model;
@@ -11,14 +15,40 @@ use Wsmallnews\FilamentNestedset\Filament\Components\SidebarNestedset;
 use Wsmallnews\Media\Models\MediaDirectory;
 use Wsmallnews\Media\Support\Utils;
 use Wsmallnews\Support\Features\Site\SiteContext;
+use Wsmallnews\Support\Filament\Concerns\AuthorizesPanelActions;
+use Wsmallnews\Support\Filament\Concerns\HasPartition;
 
 class MediaDirectories extends SidebarNestedset
 {
+    use AuthorizesPanelActions;
+    use HasPartition;
+
     protected static ?string $model = MediaDirectory::class;
 
     protected static ?int $level = MediaDirectory::MAX_DEPTH;
 
     protected static ?bool $hasFormParentSelect = false;
+
+    public static function getPermissionGroup(): string
+    {
+        return 'media';
+    }
+
+    /**
+     * Directories are part of the media library: creating/renaming/reordering them
+     * belongs to `update`, deleting them to `delete`.
+     */
+    protected function getPanelActionAbility(Action $action): ?string
+    {
+        return match (true) {
+            $action instanceof CreateAction, $action instanceof EditAction => 'update',
+            $action instanceof DeleteAction => 'delete',
+            default => match ($action->getName()) {
+                'moveNode', 'fixNestedset' => 'update',
+                default => null,
+            },
+        };
+    }
 
     /**
      * @var array<int, int>

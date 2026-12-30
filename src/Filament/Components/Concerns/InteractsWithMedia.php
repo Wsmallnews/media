@@ -292,6 +292,8 @@ trait InteractsWithMedia
      */
     public function updatedUploads(): void
     {
+        abort_unless($this->canUploadMedia(), 403);
+
         $count = 0;
 
         foreach ($this->uploads as $file) {
@@ -317,6 +319,12 @@ trait InteractsWithMedia
         $this->dispatch('refresh-page');
 
         $this->notifyMediaUploaded($count);
+    }
+
+    /** Host page may gate uploads further; picker fields leave this to the owning form. */
+    protected function canUploadMedia(): bool
+    {
+        return true;
     }
 
     /**
