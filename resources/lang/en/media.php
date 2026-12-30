@@ -157,4 +157,8 @@ return [
         'add_group' => 'Add group',
         'unnamed_group' => 'Unnamed group',
     ],
+
+    'permissions' => [
+        'demo_group' => 'Media field demo',
+    ],
 ];

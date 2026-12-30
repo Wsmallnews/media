@@ -157,4 +157,8 @@ return [
         'add_group' => '添加分组',
         'unnamed_group' => '未命名分组',
     ],
+
+    'permissions' => [
+        'demo_group' => '素材字段演示',
+    ],
 ];

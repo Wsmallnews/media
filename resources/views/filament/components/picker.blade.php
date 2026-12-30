@@ -6,6 +6,7 @@
     use Wsmallnews\Media\Filament\Components\Picker;
 
     $medias = $this->medias;
+    $canUpload = $this->canUploadMedia();
 @endphp
 
 {{--
@@ -48,23 +49,25 @@
         :sort-options="$this->sortOptions()"
         :view-mode="$viewMode"
     >
-        <span class="hidden @sm:flex">
-            <x-filament::button type="button" size="sm" :icon="Heroicon::OutlinedArrowUpTray" x-on:click="$refs.fileInput.click()">
-                {{ __('sn-media::media.toolbar.upload') }}
-            </x-filament::button>
-        </span>
-        <span class="@sm:hidden">
-            <x-filament::icon-button type="button" :icon="Heroicon::OutlinedArrowUpTray" color="gray" :tooltip="__('sn-media::media.toolbar.upload')" x-on:click="$refs.fileInput.click()" />
-        </span>
+        @if ($canUpload)
+            <span class="hidden @sm:flex">
+                <x-filament::button type="button" size="sm" :icon="Heroicon::OutlinedArrowUpTray" x-on:click="$refs.fileInput.click()">
+                    {{ __('sn-media::media.toolbar.upload') }}
+                </x-filament::button>
+            </span>
+            <span class="@sm:hidden">
+                <x-filament::icon-button type="button" :icon="Heroicon::OutlinedArrowUpTray" color="gray" :tooltip="__('sn-media::media.toolbar.upload')" x-on:click="$refs.fileInput.click()" />
+            </span>
 
-        <input
-            x-ref="fileInput"
-            type="file"
-            class="hidden"
-            @if ($multiple) multiple @endif
-            accept="{{ implode(',', $this->resolveAcceptedMimes() ?? []) }}"
-            x-on:change="onFilePick($event)"
-        >
+            <input
+                x-ref="fileInput"
+                type="file"
+                class="hidden"
+                @if ($multiple) multiple @endif
+                accept="{{ implode(',', $this->resolveAcceptedMimes() ?? []) }}"
+                x-on:change="onFilePick($event)"
+            >
+        @endif
     </x-sn-media::filament.components.media-library-toolbar>
 
     <div class="flex min-h-0 min-w-0 flex-1 flex-col @3xl:flex-row">
