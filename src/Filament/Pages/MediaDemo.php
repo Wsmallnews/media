@@ -272,9 +272,9 @@ class MediaDemo extends Page implements HasForms
     protected function stateNotes(): array
     {
         return [
-            'image / gallery（值对象）' => 'path · name · mime · size · width · height；多值时数组序即排序',
+            'image / gallery（值对象）' => 'disk · path · name · mime · size · width · height；多值时数组序即排序',
             'stored_path / stored_paths（path-only）' => 'storePath() 后只存路径字符串，数组同样是路径数组',
-            'guest_files（storageOnly）' => '值对象只有 path/name/mime/size，没有 id —— 文件没进素材库',
+            'guest_files（storageOnly）' => '值对象带 disk/path/name/mime/size，没有 id —— 文件没进素材库',
             'contract（私有盘）' => 'disk=local，不可直链；预览走 sn-media.file 路由',
             'in_directory（落盘子目录）' => 'path 形如 sn/{site}/media/products/{Ymd}/...，站点段隔离物理文件',
             'rows（Repeater）' => '每行是独立键（uuid），互不影响',

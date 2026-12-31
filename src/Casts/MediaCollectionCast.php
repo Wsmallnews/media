@@ -10,8 +10,8 @@ use Wsmallnews\Media\Support\MediaGallery;
  *
  * Two stored shapes coexist and keep their shape as-written (a flat list never
  * gets rewritten into a grouped wrapper, and vice versa):
- *  - flat (legacy):  [{path, name, mime, size, width, height}, ...]   array order = order
- *  - grouped:        {type: "grouped", groups: [{name, images: [...]}, ...]}
+ *  - flat (legacy):  [{disk?, path, name, mime, size, width, height}, ...]   array order = order
+ *  - grouped:        {type: "grouped", groups: [{name, values: [...]}, ...]}
  *
  * Reading returns a MediaGallery (a single unnamed group for flat data) whose
  * collection interface (foreach / count / [$i]) flattens in group order, so

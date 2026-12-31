@@ -61,15 +61,14 @@ class MediaServiceProvider extends PackageServiceProvider
         // Per-request path -> media record cache, backing MediaValue's lazy lookups.
         $this->app->scoped(MediaResolver::class);
 
-        // List prewarming: $collection->resolveMedia(['image', 'images']) gathers every path
-        // held in the given fields and fills the resolver cache in one whereIn, so rendering
-        // URLs in a loop afterwards stays query-free.
-        Collection::macro('resolveMedia', function (array $fields): Collection {
+        // Explicit prewarming: $collection->preloadMedia(['image', 'images']) fills the resolver
+        // cache for lists calling resolvedUrl()/downloadUrl(); media_url() itself stays query-free.
+        Collection::macro('preloadMedia', function (array $fields): Collection {
             $paths = [];
 
             foreach ($this as $model) {
                 foreach ($fields as $field) {
-                    $value = $model->{$field} ?? null;
+                    $value = data_get($model, $field);
 
                     if ($value instanceof MediaValue) {
                         $paths[] = $value->path;

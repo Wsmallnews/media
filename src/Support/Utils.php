@@ -54,6 +54,13 @@ class Utils
         return is_array(config("filesystems.disks.{$disk}"));
     }
 
+    public static function isLocalDisk(string $disk): bool
+    {
+        $driver = config("filesystems.disks.{$disk}.driver");
+
+        return in_array($driver, ['local', 'public'], true);
+    }
+
     /**
      * Human-readable size (B / KB / MB / GB); also backs Media::sizeForHumans.
      */

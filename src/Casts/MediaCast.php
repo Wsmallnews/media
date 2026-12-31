@@ -8,7 +8,8 @@ use Wsmallnews\Media\Support\MediaValue;
 /**
  * Single media field cast: ⇄ MediaValue presenter, over two storage shapes
  * (chosen by the cast parameter — 'json' by default, 'path' for plain string
- * columns such as order snapshot images or spec-value images):
+ * columns such as order snapshot images or spec-value images; path-only values
+ * carry no disk and fall back to the active disk):
  *
  *     protected $casts = [
  *         'cover'        => MediaCast::class,             // stores {"path": ...} JSON

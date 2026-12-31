@@ -14,7 +14,7 @@ use Traversable;
  *
  * Two shapes live in the same JSON column and stay as-written (no rewrite on save):
  *  - flat (legacy):   [{path, ...}, {path, ...}]
- *  - grouped:         {type: "grouped", groups: [{name, images: [{path, ...}]}]}
+ *  - grouped:         {type: "grouped", groups: [{name, values: [{path, ...}]}]}
  *
  * Flat data reads as one unnamed group (isGrouped() = false, so frontends skip the
  * group switcher). Backwards-compatible collection interface: iteration, count()
@@ -50,13 +50,13 @@ class MediaGallery implements Arrayable, ArrayAccess, Countable, IteratorAggrega
             return new self($groups, true);
         }
 
-        $images = collect((array) $value)
-            ->map(fn (mixed $item): ?MediaValue => is_array($item) && filled($item['path'] ?? null) ? MediaValue::make($item) : null)
-            ->filter()
-            ->values()
-            ->all();
+        // 平铺数据也先折叠成一个无名分组，复用 MediaValueGroup 的图片过滤与构造
+        $group = MediaValueGroup::make([
+            'name' => null,
+            'values' => is_array($value) ? $value : [],
+        ]);
 
-        return new self($images === [] ? [] : [new MediaValueGroup(null, $images)], false);
+        return new self($group->isEmpty() ? [] : [$group], false);
     }
 
     /**

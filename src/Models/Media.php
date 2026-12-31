@@ -47,11 +47,12 @@ class Media extends SupportModel
     /**
      * Value object stored by business fields.
      *
-     * @return array{path: string, name: string, mime: string, size: int, width: int|null, height: int|null}
+     * @return array{disk: string, path: string, name: string, mime: string, size: int, width: int|null, height: int|null}
      */
     public function toValue(): array
     {
         return [
+            'disk' => $this->disk,
             'path' => $this->path,
             'name' => $this->name,
             'mime' => $this->mime,

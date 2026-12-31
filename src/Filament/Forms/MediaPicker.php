@@ -10,7 +10,7 @@ use Wsmallnews\Media\Filament\Forms\Concerns\InteractsWithMediaField;
 
 /**
  * Picks media from the library modal; the stored value is the selected value object(s).
- * Single: {path, name, mime, size, width, height} | null; multiple: the same objects in order.
+ * Single: {disk, path, name, mime, size, width, height} | null; multiple: the same objects in order.
  */
 class MediaPicker extends Field
 {

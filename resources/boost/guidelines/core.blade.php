@@ -4,9 +4,19 @@
 
 ### 三条不可动摇的契约
 
-1. **值对象**：业务字段存 `{path, name, mime, size, width, height}`，多值是对象数组、数组序即排序，渲染零查询。纯 path 字符串（老字段）由 `media()` presenter 兼容。
+1. **值对象**：业务字段存 `{disk, path, name, mime, size, width, height}`，多值是对象数组、数组序即排序。纯 path 字符串（老字段、`storePath()`、`MediaCast::path`）不带 disk，读取时回落当前活动盘；非默认盘的纯 path 需显式传 disk 或保留完整值对象。默认读链零查询，详见下方「读取与 URL」。
 2. **path 是唯一身份证**：内容寻址 `sn/{site}/media/{type}/{Ymd}/{md5}.{ext}`，生成后永不变；「重命名」只改 `name`，托目录只改 `directory_id`。
-3. **删除只删记录**：物理文件永不删除，没有引用扫描、没有 prune。业务侧要清理就自己删文件（`storeOnly` 的文件更是只有业务侧知道）。
+3. **删除只删记录**：物理文件永不删除，没有引用扫描、没有 prune。业务侧要清理就自己删文件（`storageOnly` 的文件更是只有业务侧知道）。
+
+### 读取与 URL：默认零查询
+
+- `media_url($value, $width)` / `media($value)->url($width)` / `media_urls()`：**不查 `sn_media`**。按值对象里的 `disk`（缺省回落活动盘）拼地址：公开盘直链（`$width` 按 provider 追加缩放参数，外部 `http(s)://` / `data:` 原样返回）；私有云盘 `temporaryUrl()`；私有本地盘走签名 `sn-media.file` 预览路由（使用当前 SiteContext，私有预览不加缩放参数）。
+- `media($value)->resolvedUrl($width)`：**显式查记录**，按记录真实 disk/site/tenant 解析；记录缺失回落 `url()`。
+- `media($value)->downloadUrl()`：**显式查记录**，按原始文件名签名下载；记录缺失回落 `url()`。
+- `media_preload($items, $fields)` / `$collection->preloadMedia($fields)`：只服务于列表里调用 `resolvedUrl()` / `downloadUrl()` 的场景；支持单模型、分页器、可迭代对象，字段读取走 `data_get()`（支持 `options.icon_src`）。**`media_url()` / `media_urls()` 的列表不要预热，也不要猜关联模型字段。**
+- `media_path($value, $disk = null)` / `localPath()`：本地盘返回绝对文件路径，不查库、不签名、不走 HTTP；外部 URL / 云盘返回 `null`。支付证书等私有文件服务端读取用这个，不要生成临时 URL；纯 path 旧字段在非默认盘时显式传 `$disk`。
+- 图集 `media_urls()` 保持形态：平铺返回 `array<int, string>`；分组返回 `['type' => 'grouped', 'groups' => [['name' => ?string, 'values' => array<int, string>], ...]]`；跨组摊平传 `$gallery->all()`。
+- `FilePicker::storageOnly()` 只写盘不建 `sn_media`；私有盘无签名预览路由（字段预览返回 null），服务端用 `media_path()` 读取，调用方自行清理文件。`storePath()` 只存路径字符串，会丢失 disk，读取按活动盘处理。
 
 ### 数据空间：一个 panel / site 一份素材库
 

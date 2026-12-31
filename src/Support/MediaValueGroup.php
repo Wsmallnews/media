@@ -26,7 +26,11 @@ class MediaValueGroup
         $value = is_array($value) ? $value : [];
 
         $values = collect((array) ($value['values'] ?? []))
-            ->map(fn (mixed $item): ?MediaValue => is_array($item) && filled($item['path'] ?? null) ? MediaValue::make($item) : null)
+            ->map(fn (mixed $item): ?MediaValue => match (true) {
+                $item instanceof MediaValue => $item->exists() ? $item : null,
+                is_array($item) && filled($item['path'] ?? null) => MediaValue::make($item),
+                default => null,
+            })
             ->filter()
             ->values()
             ->all();

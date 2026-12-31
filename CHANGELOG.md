@@ -28,6 +28,7 @@ All notable changes to `wsmallnews/media` will be documented in this file.
 
 ### 其它
 
-- 值对象 `{path, name, mime, size, width, height}`；`media()` presenter 兼容旧的纯路径字符串字段。
-- `media_url($value, $width)` 按当前盘追加缩放参数（OSS / COS / 七牛 / OBS / S3），本地盘出原图。
+- 值对象 `{disk, path, name, mime, size, width, height}`；`media()` presenter 兼容旧的纯路径字符串字段（缺 `disk` 时回落默认盘）。
+- `media_url($value, $width)` 按值里的盘拼地址不查库；公开盘直链、私有云盘临时地址、私有本地盘签名预览；`resolvedUrl()` / `downloadUrl()` 显式解析记录，`media_path()` / `localPath()` 返回本地绝对路径。
+- `media_urls()` 不再预热查询；`media_preload()` 仅用于显式 `resolvedUrl()` / `downloadUrl()` 列表。
 - 官方演示页 `MediaDemo`（`/admin/media-demo`）：覆盖两个字段的全部能力，含 Repeater 嵌套。默认**不注册**，本地验证时在 `config/sn-media.php` 的 `panel_register.pages` 里放开 `MediaDemo::class` 与文件顶部的 `use` 即可。

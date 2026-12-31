@@ -101,7 +101,7 @@ class MediaManager
     /**
      * Upload and return the value object stored by the field.
      *
-     * @return array{path: string, name: string, mime: string, size: int, width: int|null, height: int|null}
+     * @return array{disk: string, path: string, name: string, mime: string, size: int, width: int|null, height: int|null}
      */
     public function uploadValue(UploadedFile $file, MediaDirectory | int | null $directory = null, ?Model $uploader = null, ?string $disk = null, ?string $fileDirectory = null, ?array $acceptedMimes = null): array
     {
@@ -114,7 +114,7 @@ class MediaManager
      * Same validation and path rules as upload(); with no record there is no reference counting,
      * so the caller owns cleanup.
      *
-     * @return array{path: string, name: string, mime: string, size: int, width: int|null, height: int|null}
+     * @return array{disk: string, path: string, name: string, mime: string, size: int, width: int|null, height: int|null}
      */
     public function store(UploadedFile $file, ?string $disk = null, ?string $fileDirectory = null, ?array $acceptedMimes = null): array
     {
@@ -155,6 +155,7 @@ class MediaManager
         [$width, $height] = $this->readImageSize($file);
 
         return [
+            'disk' => $disk,
             'path' => $path,
             'name' => $file->getClientOriginalName() ?: $path,
             'mime' => $this->sniff($file) ?: ((string) ($file->getMimeType() ?: 'application/octet-stream')),

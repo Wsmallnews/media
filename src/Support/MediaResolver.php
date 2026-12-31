@@ -6,15 +6,8 @@ use Wsmallnews\Media\Models\Media;
 use Wsmallnews\Support\Features\Site\SiteContext;
 
 /**
- * Path → Media 记录的请求级解析缓存（scoped 单例，随请求销毁）。
- *
- * MediaValue 的反查全部经这里走：
- * - resolve() 缓存命中零查询；miss 时单查一次并回填（含负缓存，查不到也记，防重复回表）；
- * - cacheByPath() 一次 whereIn 预热一批 path——列表场景用 media_resolve() / Collection::resolveMedia()
- *   显式调用（单条自动降级、整页显式预热的分工见 UploadsMedia 的 docblock）。
- *
- * 查询口径与 Media::findByPath() 一致（当前站点 + 租户 scope）；缓存按站点和租户分桶，
- * 同一请求内上下文切换也不会串数据。
+ * Request-scoped path → Media record cache used by explicit lookups (resolvedUrl(), downloadUrl(),
+ * keys outside the value contract). Default media_url()/media_urls() do not touch this cache.
  */
 class MediaResolver
 {
